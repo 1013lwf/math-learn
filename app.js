@@ -779,7 +779,7 @@
       case "route":
         return SVG('<rect x="20" y="45" width="70" height="42" rx="6" fill="#b3e5fc" stroke="#0277bd"/><text x="55" y="71" text-anchor="middle" font-size="14">家</text>' +
           '<rect x="270" y="45" width="70" height="42" rx="6" fill="#c8e6c9" stroke="#2e7d32"/><text x="305" y="71" text-anchor="middle" font-size="14">学校</text>' +
-          '<line x1="90" y1="66" x2="270" y2="66" stroke="#555" stroke-width="3"/><text x="180" y="54" text-anchor="middle" font-size="14">4 千米（4000 米）</text><text x="180" y="110" text-anchor="middle" font-size="13">每分钟骑 220 米，骑 20 分钟</text>', 360, 126);
+          '<line x1="90" y1="66" x2="270" y2="66" stroke="#555" stroke-width="3"/><text x="180" y="54" text-anchor="middle" font-size="14">4 千米</text><text x="180" y="110" text-anchor="middle" font-size="13">每分钟骑 220 米，骑 20 分钟</text>', 360, 126);
       case "clothes:2:3": case "clothes:3:2": {
         const [, a, b] = name.split(":").map(Number);
         let p = "";
