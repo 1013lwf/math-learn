@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-html, body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+html, body { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overflow-x: hidden; max-width: 100%; }
 body {
   margin: 0;
   font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
@@ -55,6 +55,93 @@ main { max-width: 1040px; margin: 0 auto; padding: 16px 20px 44px; }
 .xp-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #546e7a; }
 .bar { display: inline-block; width: 140px; height: 10px; background: #e0ece0; border-radius: 6px; overflow: hidden; vertical-align: middle; }
 .bar i { display: block; height: 100%; background: linear-gradient(90deg, #66bb6a, #26a69a); transition: width .3s; }
+
+/* 首页今日学习反馈入口 */
+.feedback-banner {
+  width: 100%;
+  border: 2px solid #81c784;
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: #263238;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, #e8f5e9, #fffde7);
+  box-shadow: 0 3px 12px rgba(46,125,50,.1);
+  transition: transform .12s, box-shadow .12s;
+}
+.feedback-banner:active { transform: scale(.98); }
+.feedback-banner-text { flex: 1; min-width: 0; }
+.feedback-count {
+  flex: 0 0 auto;
+  background: #2e7d32;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+/* 今日学习反馈弹窗 */
+.fb-overlay {
+  position: fixed; inset: 0;
+  background: rgba(38, 50, 56, .46);
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px 12px;
+  z-index: 1000;
+  opacity: 0;
+  transition: opacity .18s ease;
+  overflow-x: hidden;
+}
+.fb-overlay.show { opacity: 1; }
+.fb-modal {
+  width: min(560px, 100%);
+  max-height: min(88vh, 760px);
+  background: #fff;
+  border: 2px solid #a5d6a7;
+  border-radius: 22px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(14px) scale(.98);
+  transition: transform .18s ease;
+}
+.fb-overlay.show .fb-modal { transform: none; }
+.fb-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 14px 16px 8px;
+}
+.fb-title { font-size: 20px; font-weight: 800; color: #1b5e20; }
+.fb-body { padding: 4px 16px 12px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; flex: 1 1 auto; min-height: 0; }
+.fb-block { margin: 0 0 12px; }
+.fb-block h3 { margin: 0 0 8px; font-size: 16px; color: #2e7d32; }
+.fb-block p { margin: 0; font-size: 14px; line-height: 1.6; color: #37474f; }
+.fb-overview {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+.fb-overview div {
+  background: #f1f8e9; border: 1.5px solid #c5e1a5; border-radius: 14px;
+  padding: 8px 6px; text-align: center;
+}
+.fb-overview b { display: block; font-size: 20px; color: #1b5e20; }
+.fb-overview span { font-size: 12px; color: #546e7a; }
+.fb-date { margin-top: 8px !important; font-size: 12px !important; color: #78909c !important; }
+.fb-good { background: #f1f8e9; border-radius: 14px; padding: 10px 12px; }
+.fb-weak { background: #fff8e1; border-radius: 14px; padding: 10px 12px; }
+.fb-boost { background: #e3f2fd; border-radius: 14px; padding: 10px 12px; }
+.fb-list { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.65; color: #37474f; }
+.fb-empty { text-align: center; padding: 8px 4px 4px; }
+.fb-empty p { margin: 8px 0 0; font-size: 15px; line-height: 1.65; color: #37474f; }
+.fb-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  padding: 10px 16px 16px;
+}
+.fb-actions button { font-size: 15px; padding: 10px 14px; }
 
 /* 首页趣味快捷入口（错题本 / 极速挑战 / 装扮勋章） */
 .quick-modes {
@@ -287,6 +374,14 @@ button.nav-prev, button.nav-next { background: #e3f2fd; border-color: #90caf9; c
   .bar { width: 90px; }
   .quick-modes { grid-template-columns: 1fr; gap: 8px; }
   .mode-card { padding: 10px 12px; border-radius: 14px; }
+  .feedback-banner { padding: 10px 12px; border-radius: 14px; margin-bottom: 10px; }
+  .fb-title { font-size: 18px; }
+  .fb-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fb-modal { border-radius: 18px; max-height: 90vh; }
+  .fb-body { padding: 4px 12px 10px; }
+  .fb-block { margin-bottom: 8px; }
+  .fb-actions { padding: 8px 12px 12px; }
+  .fb-actions button { width: 100%; }
   .mode-ico { font-size: 26px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .card { padding: 10px; border-radius: 14px; }

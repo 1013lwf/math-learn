@@ -1,11 +1,11 @@
 // 数学乐园 · 边学边玩 —— 离线缓存（网络优先，失败时回退缓存；更新后不会卡在旧版本）
-const CACHE_NAME = "math-learn-v3";
+const CACHE_NAME = "math-learn-20261221-2";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./chapters.js?v=3",
-  "./app.js?v=3",
+  "./style.css?v=20261221-2",
+  "./chapters.js?v=20261221-2",
+  "./app.js?v=20261221-2",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
