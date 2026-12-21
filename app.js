@@ -625,12 +625,220 @@
     return null;
   }
 
+  // ===== 思维专项特训图形 =====
+  function thinkFigures(name) {
+    const T = (x, y, t, size, color, anchor, weight) => '<text x="' + x + '" y="' + y + '" font-size="' + (size || 13) + '" text-anchor="' + (anchor || 'middle') + '"' + (color ? ' fill="' + color + '"' : '') + (weight ? ' font-weight="' + weight + '"' : '') + '>' + t + '</text>';
+    switch (name) {
+      case "think_venn_art": {
+        let p = '<rect x="16" y="10" width="328" height="172" rx="12" fill="#f7fbff" stroke="#90a4ae" stroke-width="2"/>';
+        p += T(180, 30, "全班 50 人", 13, "#455a64", "middle", "bold");
+        p += '<circle cx="142" cy="102" r="64" fill="#90caf9" fill-opacity="0.55" stroke="#1565c0" stroke-width="2.5"/>';
+        p += '<circle cx="218" cy="102" r="64" fill="#ffcc80" fill-opacity="0.55" stroke="#ef6c00" stroke-width="2.5"/>';
+        p += T(108, 98, "画画", 13, "#0d47a1", "middle", "bold") + T(108, 116, "28 人", 12, "#0d47a1");
+        p += T(252, 98, "唱歌", 13, "#e65100", "middle", "bold") + T(252, 116, "26 人", 12, "#e65100");
+        p += T(180, 98, "都参加", 11, "#6a1b9a", "middle", "bold") + T(180, 116, "12 人", 12, "#6a1b9a");
+        p += T(180, 174, "重叠部分是两项都参加的同学", 11, "#607d8b");
+        return SVG(p, 360, 192);
+      }
+      case "think_venn_ball": {
+        let p = '<rect x="16" y="10" width="328" height="172" rx="12" fill="#f1f8e9" stroke="#90a4ae" stroke-width="2"/>';
+        p += T(180, 30, "全班 45 人", 13, "#455a64", "middle", "bold");
+        p += '<circle cx="142" cy="102" r="64" fill="#a5d6a7" fill-opacity="0.6" stroke="#2e7d32" stroke-width="2.5"/>';
+        p += '<circle cx="218" cy="102" r="64" fill="#ffe082" fill-opacity="0.6" stroke="#f9a825" stroke-width="2.5"/>';
+        p += T(108, 98, "篮球", 13, "#1b5e20", "middle", "bold") + T(108, 116, "28 人", 12, "#1b5e20");
+        p += T(252, 98, "足球", 13, "#e65100", "middle", "bold") + T(252, 116, "22 人", 12, "#e65100");
+        p += T(180, 98, "都喜欢", 11, "#6a1b9a", "middle", "bold") + T(180, 116, "12 人", 12, "#6a1b9a");
+        p += T(180, 174, "圆圈外是两种球都不喜欢的同学", 11, "#607d8b");
+        return SVG(p, 360, 192);
+      }
+      case "think_rev_eggs": {
+        const box = (y, t, fill) => '<rect x="28" y="' + y + '" width="150" height="36" rx="8" fill="' + fill + '" stroke="#546e7a" stroke-width="2"/>' + T(103, y + 23, t, 13, "#263238", "middle", "bold");
+        const down = (y, lab) => '<line x1="103" y1="' + y + '" x2="103" y2="' + (y + 18) + '" stroke="#5d4037" stroke-width="2.5"/><polygon points="103,' + (y + 26) + ' 98,' + (y + 16) + ' 108,' + (y + 16) + '" fill="#5d4037"/>' + T(196, y + 16, lab, 12, "#6d4c41", "start");
+        let p = box(10, "原来 ? 个", "#fff8e1");
+        p += down(46, "卖出一半多 4 个");
+        p += box(74, "剩下 ? 个", "#e3f2fd");
+        p += down(110, "卖出一半多 2 个");
+        p += box(138, "还剩 36 个", "#c8e6c9");
+        p += T(180, 196, "从最后剩下的 36 个往前看", 12, "#455a64");
+        return SVG(p, 360, 210);
+      }
+      case "think_rev_grain": {
+        const box = (y, t, fill) => '<rect x="28" y="' + y + '" width="150" height="36" rx="8" fill="' + fill + '" stroke="#546e7a" stroke-width="2"/>' + T(103, y + 23, t, 13, "#263238", "middle", "bold");
+        const down = (y, lab) => '<line x1="103" y1="' + y + '" x2="103" y2="' + (y + 18) + '" stroke="#5d4037" stroke-width="2.5"/><polygon points="103,' + (y + 26) + ' 98,' + (y + 16) + ' 108,' + (y + 16) + '" fill="#5d4037"/>' + T(196, y + 16, lab, 12, "#6d4c41", "start");
+        let p = box(10, "原来 ? 吨", "#fff8e1");
+        p += down(46, "取出一半多 5 吨");
+        p += box(74, "剩下 ? 吨", "#e3f2fd");
+        p += down(110, "取出一半多 3 吨");
+        p += box(138, "还剩 17 吨", "#c8e6c9");
+        p += T(180, 196, "从最后剩下的数量往前看", 12, "#455a64");
+        return SVG(p, 360, 210);
+      }
+      case "think_travel": {
+        let p = '<line x1="28" y1="70" x2="332" y2="70" stroke="#90a4ae" stroke-width="4"/>';
+        const nodes = [[36, "8:20 出发"], [118, "行驶 1 小时 20 分"], [210, "休息 30 分"], [312, "再行驶 1 小时 40 分"]];
+        nodes.forEach(([x, t], i) => {
+          p += '<circle cx="' + x + '" cy="70" r="8" fill="' + (i === 2 ? "#ffb74d" : "#42a5f5") + '" stroke="#1565c0" stroke-width="2"/>';
+          p += T(x, i % 2 === 0 ? 48 : 102, t, 11, "#37474f");
+        });
+        p += T(180, 132, "中间休息 30 分钟，休息时汽车没有行驶", 12, "#455a64");
+        return SVG(p, 360, 148);
+      }
+      case "think_snail": {
+        let p = '<rect x="70" y="18" width="90" height="150" fill="#bbdefb" stroke="#1565c0" stroke-width="3"/>';
+        p += '<rect x="70" y="18" width="90" height="18" fill="#90caf9"/>';
+        p += T(115, 32, "井口", 11, "#0d47a1");
+        p += '<ellipse cx="115" cy="148" rx="16" ry="10" fill="#ffe082" stroke="#f9a825" stroke-width="2"/>';
+        p += T(115, 152, "蜗牛", 10, "#e65100");
+        p += '<path d="M175 150 L175 40" stroke="#2e7d32" stroke-width="2.5"/>';
+        p += '<polygon points="175,32 170,44 180,44" fill="#2e7d32"/>';
+        p += T(198, 70, "白天爬 3 米", 12, "#2e7d32", "start");
+        p += '<path d="M175 50 L175 78" stroke="#c62828" stroke-width="2.5"/>';
+        p += '<polygon points="175,86 170,74 180,74" fill="#c62828"/>';
+        p += T(198, 100, "夜里滑 2 米", 12, "#c62828", "start");
+        p += T(115, 184, "井深 10 米", 13, "#0d47a1", "middle", "bold");
+        p += T(250, 150, "到达井口后", 12, "#455a64", "start");
+        p += T(250, 168, "不再下滑", 12, "#c62828", "start", "bold");
+        return SVG(p, 360, 196);
+      }
+      case "think_snail8": {
+        let p = '<rect x="70" y="18" width="90" height="150" fill="#bbdefb" stroke="#1565c0" stroke-width="3"/>';
+        p += '<rect x="70" y="18" width="90" height="18" fill="#90caf9"/>';
+        p += T(115, 32, "井口", 11, "#0d47a1");
+        p += '<ellipse cx="115" cy="148" rx="16" ry="10" fill="#ffe082" stroke="#f9a825" stroke-width="2"/>';
+        p += T(115, 152, "蜗牛", 10, "#e65100");
+        p += '<path d="M175 150 L175 40" stroke="#2e7d32" stroke-width="2.5"/>';
+        p += '<polygon points="175,32 170,44 180,44" fill="#2e7d32"/>';
+        p += T(198, 70, "白天爬 4 米", 12, "#2e7d32", "start");
+        p += '<path d="M175 50 L175 78" stroke="#c62828" stroke-width="2.5"/>';
+        p += '<polygon points="175,86 170,74 180,74" fill="#c62828"/>';
+        p += T(198, 100, "夜里滑 1 米", 12, "#c62828", "start");
+        p += T(115, 184, "井深 8 米", 13, "#0d47a1", "middle", "bold");
+        p += T(250, 150, "到达井口后", 12, "#455a64", "start");
+        p += T(250, 168, "不再下滑", 12, "#c62828", "start", "bold");
+        return SVG(p, 360, 196);
+      }
+      case "think_playground": {
+        let p = '<rect x="70" y="28" width="220" height="110" fill="#c8e6c9" stroke="#2e7d32" stroke-width="3"/>';
+        p += T(180, 22, "长 25 米", 13, "#1b5e20", "middle", "bold");
+        p += T(48, 88, "宽", 13, "#1b5e20") + T(48, 106, "15 米", 13, "#1b5e20");
+        p += T(180, 88, "操场", 16, "#2e7d32", "middle", "bold");
+        p += T(180, 160, "长方形操场", 12, "#455a64");
+        return SVG(p, 360, 174);
+      }
+      case "think_views": {
+        let p = '<ellipse cx="90" cy="48" rx="34" ry="12" fill="#64b5f6" stroke="#1565c0" stroke-width="2.5"/>';
+        p += '<rect x="56" y="48" width="68" height="70" fill="#42a5f5" stroke="#1565c0" stroke-width="2.5"/>';
+        p += '<ellipse cx="90" cy="118" rx="34" ry="12" fill="#42a5f5" stroke="#1565c0" stroke-width="2.5"/>';
+        p += T(90, 150, "立体图形", 12);
+        p += '<circle cx="210" cy="70" r="28" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>' + T(210, 118, "上面看", 12, "#1565c0");
+        p += '<rect x="268" y="42" width="56" height="56" fill="#fff" stroke="#1565c0" stroke-width="2.5"/>' + T(296, 118, "侧面看", 12, "#1565c0");
+        return SVG(p, 360, 164);
+      }
+    }
+    return null;
+  }
+
+  // ===== 星际积木远征图形 =====
+  function spaceFigures(name) {
+    const T = (x, y, t, size, color, anchor, weight) => '<text x="' + x + '" y="' + y + '" font-size="' + (size || 13) + '" text-anchor="' + (anchor || 'middle') + '"' + (color ? ' fill="' + color + '"' : '') + (weight ? ' font-weight="' + weight + '"' : '') + '>' + t + '</text>';
+    switch (name) {
+      case "space_bus": {
+        let p = '<rect x="8" y="8" width="344" height="150" rx="14" fill="#0d1b2a"/>';
+        p += '<circle cx="40" cy="28" r="2" fill="#fff"/><circle cx="90" cy="22" r="1.5" fill="#fff"/><circle cx="300" cy="30" r="2" fill="#ffe082"/><circle cx="250" cy="18" r="1.4" fill="#fff"/>';
+        p += T(180, 28, "太空穿梭车 · 限乘人数要看清", 12, "#ffe082", "middle", "bold");
+        for (let i = 0; i < 3; i++) {
+          const x = 28 + i * 108;
+          p += '<rect x="' + x + '" y="48" width="92" height="70" rx="12" fill="#1565c0" stroke="#90caf9" stroke-width="2"/>';
+          p += '<rect x="' + (x + 10) + '" y="58" width="72" height="28" rx="6" fill="#bbdefb"/>';
+          p += '<circle cx="' + (x + 24) + '" cy="118" r="8" fill="#263238" stroke="#90caf9"/><circle cx="' + (x + 68) + '" cy="118" r="8" fill="#263238" stroke="#90caf9"/>';
+          p += T(x + 46, 78, "穿梭车", 11, "#0d47a1");
+        }
+        p += T(180, 146, "每辆车都有限乘人数", 12, "#e3f2fd");
+        return SVG(p, 360, 166);
+      }
+      case "space_shield": {
+        const cards = [["3", "#ef5350"], ["4", "#42a5f5"], ["5", "#66bb6a"], ["7", "#ab47bc"]];
+        let p = '<rect x="8" y="8" width="344" height="150" rx="14" fill="#1a237e"/>';
+        p += T(180, 28, "护盾卡 · 能量值", 13, "#ffe082", "middle", "bold");
+        cards.forEach((c, i) => {
+          const x = 28 + i * 82;
+          p += '<rect x="' + x + '" y="44" width="70" height="86" rx="10" fill="' + c[1] + '" stroke="#fff" stroke-width="2"/>';
+          p += T(x + 35, 82, "护盾", 12, "#fff") + T(x + 35, 108, c[0], 22, "#fff", "middle", "bold");
+        });
+        p += T(180, 148, "从 4 张中选出 3 张", 12, "#e8eaf6");
+        return SVG(p, 360, 166);
+      }
+      case "space_court": {
+        let p = '<rect x="8" y="8" width="344" height="176" rx="14" fill="#102027"/>';
+        p += T(180, 28, "太空球场 · 围栏一周 24 米", 13, "#80deea", "middle", "bold");
+        const x0 = 78, y0 = 44, cw = 26, ch = 22;
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) {
+          p += '<rect x="' + (x0 + c * cw) + '" y="' + (y0 + r * ch) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" fill="#26a69a" fill-opacity="0.35" stroke="#80cbc4" stroke-width="1"/>';
+        }
+        p += '<rect x="' + x0 + '" y="' + y0 + '" width="' + (8 * cw - 2) + '" height="' + (4 * ch - 2) + '" fill="none" stroke="#ffe082" stroke-width="3"/>';
+        p += T(180, 150, "长 8 米", 12, "#ffe082");
+        p += T(52, 92, "宽 ?", 12, "#ffe082");
+        p += T(180, 172, "长方形球场的四边都要用围栏围住", 12, "#b2dfdb");
+        return SVG(p, 360, 192);
+      }
+      case "space_court_cmp": {
+        let p = '<rect x="8" y="8" width="344" height="176" rx="14" fill="#102027"/>';
+        p += T(180, 28, "两个球场的周长都是 24 米", 13, "#80deea", "middle", "bold");
+        p += '<rect x="36" y="62" width="128" height="64" fill="#26a69a" fill-opacity="0.35" stroke="#ffe082" stroke-width="3"/>';
+        p += T(100, 54, "长 8 米", 12, "#ffe082") + T(100, 146, "宽 4 米", 12, "#ffe082");
+        p += '<rect x="200" y="58" width="112" height="80" fill="#26a69a" fill-opacity="0.35" stroke="#80deea" stroke-width="3"/>';
+        p += T(256, 50, "长 7 米", 12, "#80deea") + T(256, 158, "宽 5 米", 12, "#80deea");
+        p += T(180, 176, "两个长方形球场", 12, "#b2dfdb");
+        return SVG(p, 360, 192);
+      }
+      case "space_shop": {
+        let p = '<rect x="8" y="8" width="344" height="150" rx="14" fill="#1b263b"/>';
+        p += T(180, 28, "太空补给站", 13, "#ffe082", "middle", "bold");
+        const items = [["太空餐", "12 元", "#ff8a65"], ["氧气瓶", "25 元", "#4fc3f7"], ["能量饮料", "8 元", "#aed581"]];
+        items.forEach((it, i) => {
+          const x = 28 + i * 110;
+          p += '<rect x="' + x + '" y="46" width="96" height="78" rx="10" fill="#274060" stroke="#90caf9" stroke-width="2"/>';
+          p += T(x + 48, 78, it[0], 13, "#fff", "middle", "bold") + T(x + 48, 104, it[1], 14, it[2], "middle", "bold");
+        });
+        p += T(180, 146, "三种补给的单价", 12, "#e3f2fd");
+        return SVG(p, 360, 166);
+      }
+      case "space_energy": {
+        let p = '<rect x="8" y="8" width="344" height="150" rx="14" fill="#0d1b2a"/>';
+        p += T(180, 28, "飞船能量块", 13, "#ffe082", "middle", "bold");
+        p += '<rect x="40" y="52" width="280" height="28" rx="8" fill="#263238" stroke="#90caf9" stroke-width="2"/>';
+        p += '<rect x="40" y="52" width="280" height="28" rx="8" fill="#29b6f6" opacity="0.85"/>';
+        p += T(180, 72, "出发时：原来 ? 块", 12, "#0d47a1", "middle", "bold");
+        p += T(180, 104, "第一次跃迁：消耗一半多 3 块", 12, "#e3f2fd");
+        p += T(180, 124, "第二次跃迁：消耗剩下的一半多 2 块", 12, "#e3f2fd");
+        p += T(180, 146, "最后还剩 10 块", 12, "#80deea", "middle", "bold");
+        return SVG(p, 360, 166);
+      }
+      case "space_energy2": {
+        let p = '<rect x="8" y="8" width="344" height="150" rx="14" fill="#0d1b2a"/>';
+        p += T(180, 28, "飞船能量块", 13, "#ffe082", "middle", "bold");
+        p += '<rect x="40" y="52" width="280" height="28" rx="8" fill="#263238" stroke="#90caf9" stroke-width="2"/>';
+        p += '<rect x="40" y="52" width="280" height="28" rx="8" fill="#29b6f6" opacity="0.85"/>';
+        p += T(180, 72, "出发时：原来 ? 块", 12, "#0d47a1", "middle", "bold");
+        p += T(180, 104, "第一次跃迁：消耗一半多 4 块", 12, "#e3f2fd");
+        p += T(180, 124, "第二次跃迁：消耗剩下的一半多 1 块", 12, "#e3f2fd");
+        p += T(180, 146, "最后还剩 15 块", 12, "#80deea", "middle", "bold");
+        return SVG(p, 360, 166);
+      }
+    }
+    return null;
+  }
+
   function figure(name) {
     if (!name) return "";
     const wsFig = wsFigures(name);
     if (wsFig) return wsFig;
     const gdFig = gdFigures(name);
     if (gdFig) return gdFig;
+    const thinkFig = thinkFigures(name);
+    if (thinkFig) return thinkFig;
+    const spaceFig = spaceFigures(name);
+    if (spaceFig) return spaceFig;
     if (name.startsWith("circle:") || name.startsWith("square:") || name.startsWith("bar:") || name.startsWith("dots:")) {
       const [kind, parts, col] = name.split(":");
       const n = +parts, c = +col;
@@ -806,6 +1014,8 @@
       case "relation": return '<div class="demo-steps"><div>画线段图理清条件与问题</div><div><b>每份数 × 份数 = 总数</b></div></div>';
       case "gd": return figure("gd_rain") + '<div class="demo-steps"><div>先<b>统一单位</b>，再计算或比较</div><div>角的大小只与两边<b>张开的程度</b>有关</div></div>';
       case "combo": return figure("clothes:2:3") + '<div class="demo-steps"><div>分步搭配用乘法：2 × 3 = <b>6 种</b></div><div>分类任选其一用加法：2 + 3 = <b>5 种</b></div></div>';
+      case "think": return figure("think_venn_art") + figure("think_rev_eggs") + figure("think_snail") + '<div class="demo-steps"><div>至少参加一项 = A + B − 都参加</div><div>只参加一项 = (A − 都参加) + (B − 都参加)</div><div>都不参加 = 总人数 − 至少参加一项</div><div>“先取一半再多取 n”倒推时：先 +n，再 ×2</div><div>路程 = 速度 × 实际行驶时间，休息时间不算</div><div>蜗牛爬到井口后，不再下滑</div></div>';
+      case "space": return figure("space_bus") + figure("space_shield") + figure("space_court") + figure("space_energy") + '<div class="demo-steps"><div>队员乘车：有余数时要用进一法</div><div>护盾卡要同时满足张数和能量上限</div><div>围栏一周的长度就是球场周长</div><div>能量块被消耗后，从剩余数量倒推</div></div>';
     }
     return "";
   }

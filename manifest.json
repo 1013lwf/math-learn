@@ -1,7 +1,7 @@
 {
   "name": "数学乐园 · 边学边玩",
   "short_name": "数学乐园",
-  "description": "三年级上册数学边学边玩闯关（10 站 + 练习卷补充题型，支持离线）",
+  "description": "三年级上册数学边学边玩闯关（13 站，含思维专项特训和星际积木远征，支持离线）",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
