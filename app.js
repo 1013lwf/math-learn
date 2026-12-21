@@ -28,13 +28,16 @@
     mastered: {},
     lessonSeen: {},
     lastRoundIds: {},
-    mistakes: {} // { [qid]: { id, chId, wrongCount, lastWrong, lastAt } }
+    mistakes: {}, // { [qid]: { id, chId, wrongCount, lastWrong, lastAt } }
+    dailyLogs: {} // { "YYYY-MM-DD": { answered, right, wrong, units, types, topics, items } }
   });
 
   function loadState() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY) || "null");
-      return raw ? Object.assign(defaultState(), raw) : defaultState();
+      const st = raw ? Object.assign(defaultState(), raw) : defaultState();
+      if (!st.dailyLogs || typeof st.dailyLogs !== "object") st.dailyLogs = {};
+      return st;
     } catch {
       return defaultState();
     }
@@ -297,8 +300,200 @@
         lastAt: Date.now()
       };
     }
+    recordDailyAnswer(q, chId, correct);
     save();
   }
+
+  // ---------- 今日答题记录（按本地日期，保留最近 7 天） ----------
+  const TYPE_NAMES = { choice: "选择题", number: "填空计算题", fraction: "分数题" };
+  const UNIT_TIPS = {
+    observe: "观察物体时先分清从前、后、左、右、上面看到的形状；纸盒展开图要数清 6 个面，相对的面展开后不相邻。",
+    mixed: "混合运算记住：有小括号先算括号里面；没有括号时先乘除、后加减。列竖式时个位对齐，注意进位和退位。",
+    length: "长度单位换算先统一单位：1 厘米 = 10 毫米，1 分米 = 10 厘米，1 米 = 10 分米，1 千米 = 1000 米。",
+    mass: "质量单位先统一再比较：1 千克 = 1000 克，1 吨 = 1000 千克。轻的用克，较重用千克，很重用吨。",
+    multiply: "多位数乘一位数要列竖式，从个位乘起，满几十就向前一位进几；积的末尾有 0 时先看因数末尾的 0。",
+    coding: "数字编码按位数分段读：身份证第 7～14 位是出生日期，按年年月月日日排列，不要把月份和日期看反。",
+    lines: "数线段按顺序从一端数到另一端，不重复不遗漏；角的大小只看两边张开的程度，和边的长短无关。",
+    fraction: "认识分数先确认是不是平均分，再看取了几份。比较或加减时，先看分母是否相同，相同才好直接比分子。",
+    review: "数量关系应用题先画线段图，分清每份数、份数和总数，再列式：每份数 × 份数 = 总数。",
+    combo: "搭配问题：分步完成用乘法（又要选上衣又要选下装）；分类任选其一用加法。先列表或画图，避免漏配。",
+    guangdong: "真题里常考单位换算，计算或比较前先统一单位；断尺量长度要用右端刻度减去左端刻度。",
+    thinking: "思维题先读清问题：容斥要去掉重复计算的部分；倒推时步骤反过来；行程题只算实际行驶时间。",
+    starmission: "有余数的分组要用进一法；围栏一周的长度就是周长；倒推能量块时，每一步都按原来相反的顺序算。"
+  };
+  const TOPIC_TIPS = {
+    "测量": "测量题先统一单位再计算。断尺不是从 0 刻度开始，要用结束刻度减去开始刻度。",
+    "质量": "克和千克先换成同一单位：1000 克 = 1 千克，再比较或计算。",
+    "多位数乘一位数": "列竖式从个位乘起，哪一位乘得的积满几十，就向前一位进几。",
+    "混合运算": "有括号先算括号；没有括号先乘除后加减，同级运算从左往右。",
+    "应用题": "应用题先找出已知条件和问题，能画线段图就先画图，再分步列式。",
+    "线和角": "角的大小只与两边张开程度有关；数射线时每个点向左右各有 1 条。",
+    "数字编码": "编码按从左到右分段，出生日期是年 4 位 + 月 2 位 + 日 2 位。",
+    "容斥问题": "至少参加一项 = A + B − 都参加。切忌把交集再除以 2 加回去。",
+    "逆向推理": "从最后结果往前推，原来“先一半再多取 n”，倒推就要“先加 n 再乘 2”。",
+    "时间与行程": "路程 = 速度 × 实际行驶时间，中间休息不计入路程。",
+    "计算与关系": "先统一单位或看清“比多少、多多少”，列竖式注意退位。",
+    "周长与图形": "长方形周长 = (长 + 宽) × 2，围栏一周就是周长。",
+    "逻辑与生活": "“或”表示满足其中一个条件即可；观察立体要选定一个方向再数。",
+    "数列与24点": "每张牌只能用一次；找数列规律先看相邻两项怎样变化。"
+  };
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function localDateKey(d) {
+    const x = d || new Date();
+    return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate());
+  }
+  function shiftDateKey(daysAgo) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - daysAgo);
+    return localDateKey(d);
+  }
+  function emptyBucket(id, name, extra) {
+    return Object.assign({ id: id, name: name, answered: 0, right: 0, wrong: 0 }, extra || {});
+  }
+  function emptyDayLog() {
+    return { answered: 0, right: 0, wrong: 0, units: {}, types: {}, topics: {}, items: [] };
+  }
+  function pruneDailyLogs() {
+    if (!S.dailyLogs || typeof S.dailyLogs !== "object") S.dailyLogs = {};
+    const keep = {};
+    for (let i = 0; i < 7; i++) keep[shiftDateKey(i)] = true;
+    Object.keys(S.dailyLogs).forEach((k) => {
+      if (!keep[k]) delete S.dailyLogs[k];
+    });
+  }
+  function topicOf(q, ch) {
+    const src = String((q && q.src) || "");
+    const tagged = src.match(/^【([^】]+)】\s*(.*)$/);
+    if (tagged) {
+      const tag = tagged[1];
+      const rest = tagged[2] || "";
+      if (rest.indexOf("·") >= 0) return rest.split("·")[0].trim();
+      if (!/广东真题|易错/.test(tag)) return tag;
+      if (rest) return rest.trim();
+      return tag;
+    }
+    if (src.indexOf("练习卷") === 0) return "练习卷补充题";
+    return (ch && ch.lesson && ch.lesson.title) || (ch && ch.title) || "综合";
+  }
+  function bumpBucket(map, id, name, correct, extra) {
+    if (!map[id]) map[id] = emptyBucket(id, name, extra);
+    map[id].answered++;
+    if (correct) map[id].right++;
+    else map[id].wrong++;
+  }
+  function recordDailyAnswer(q, chId, correct) {
+    pruneDailyLogs();
+    const day = localDateKey();
+    if (!S.dailyLogs[day]) S.dailyLogs[day] = emptyDayLog();
+    const log = S.dailyLogs[day];
+    const ch = chByIdSafe(chId) || (QMAP[q.id] && QMAP[q.id].ch) || { id: chId, title: chId, lesson: null };
+    const typeId = q.type || "number";
+    const topic = topicOf(q, ch);
+    log.answered++;
+    if (correct) log.right++;
+    else log.wrong++;
+    bumpBucket(log.units, ch.id, ch.title, correct);
+    bumpBucket(log.types, typeId, TYPE_NAMES[typeId] || typeId, correct);
+    bumpBucket(log.topics, ch.id + "::" + topic, topic, correct, { chId: ch.id });
+    log.items.push({ qid: q.id, chId: ch.id, type: typeId, topic: topic, correct: !!correct, at: Date.now() });
+    if (log.items.length > 240) log.items = log.items.slice(-240);
+  }
+  function chByIdSafe(id) { return C.find((c) => c.id === id) || null; }
+  function todayLog() {
+    pruneDailyLogs();
+    const day = localDateKey();
+    return S.dailyLogs[day] || emptyDayLog();
+  }
+  function todayAnsweredCount() {
+    return todayLog().answered || 0;
+  }
+  function pctOf(bucket) {
+    if (!bucket || !bucket.answered) return 0;
+    return Math.round((bucket.right / bucket.answered) * 100);
+  }
+  function rankBuckets(map) {
+    return Object.keys(map || {}).map((k) => map[k]).filter((b) => b && b.answered > 0);
+  }
+  function sameStats(a, b) {
+    return a && b && a.answered === b.answered && a.right === b.right && a.wrong === b.wrong;
+  }
+  function pickRanked(pool, pred, skipNames) {
+    const picked = [];
+    const seen = Object.assign({}, skipNames || {});
+    pool.filter(pred).forEach((b) => {
+      if (picked.length >= 3 || seen[b.name]) return;
+      if (picked.some((p) => sameStats(p, b))) return;
+      seen[b.name] = true;
+      picked.push(b);
+    });
+    return picked;
+  }
+  function pickStrengths(log) {
+    const units = rankBuckets(log.units);
+    const types = rankBuckets(log.types);
+    const topics = rankBuckets(log.topics);
+    const pool = units.concat(types).concat(topics)
+      .sort((a, b) => pctOf(b) - pctOf(a) || b.answered - a.answered || b.right - a.right);
+    return pickRanked(pool, (b) => b.answered >= 1 && pctOf(b) >= 80);
+  }
+  function pickWeaknesses(log, skipNames) {
+    const units = rankBuckets(log.units);
+    const topics = rankBuckets(log.topics);
+    const types = rankBuckets(log.types);
+    const pool = units.concat(types).concat(topics)
+      .sort((a, b) => b.wrong - a.wrong || pctOf(a) - pctOf(b) || b.answered - a.answered);
+    return pickRanked(pool, (b) => b.wrong > 0, skipNames);
+  }
+  function praiseLine(b) {
+    const p = pctOf(b);
+    if (p === 100) return "「" + b.name + "」今天 " + b.answered + " 题全对，正确率 100%，掌握得很扎实！";
+    return "「" + b.name + "」今天答对 " + b.right + "/" + b.answered + " 题，正确率 " + p + "%，表现很突出！";
+  }
+  function weakLine(b) {
+    return "「" + b.name + "」今天错了 " + b.wrong + " 题，正确率 " + pctOf(b) + "%（答对 " + b.right + "/" + b.answered + "）。";
+  }
+  function uniqueTips(buckets) {
+    const tips = [];
+    const seen = {};
+    (buckets || []).forEach((b) => {
+      const t = tipForBucket(b);
+      if (!t || seen[t]) return;
+      seen[t] = true;
+      tips.push(t);
+    });
+    return tips;
+  }
+  function tipForBucket(b) {
+    if (b && TOPIC_TIPS[b.name]) return TOPIC_TIPS[b.name];
+    if (b && UNIT_TIPS[b.id]) return UNIT_TIPS[b.id];
+    if (b && b.chId && UNIT_TIPS[b.chId]) return UNIT_TIPS[b.chId];
+    if (b && b.id === "choice") return "选择题先把每个选项读完，排除明显不对的，再核对题目条件。";
+    if (b && b.id === "fraction") return "分数题先看是不是平均分，再写出分子和分母；能约分的要约成最简。";
+    if (b && b.id === "number") return "填空计算题先列竖式或分步算，做完把得数代回题目检查一遍。";
+    return "把错题再做一遍：先看解析，再合上答案自己算，最后对照单位和运算顺序。";
+  }
+  function nextChallengeChapter() {
+    const unfinished = C.find((ch) => ch.questions.some((q) => !S.mastered[q.id]));
+    return unfinished || C[0] || null;
+  }
+  function buildFeedbackModel() {
+    const log = todayLog();
+    const answered = log.answered || 0;
+    const right = log.right || 0;
+    const wrong = log.wrong || 0;
+    const rate = answered ? Math.round((right / answered) * 100) : 0;
+    const strengths = answered ? pickStrengths(log) : [];
+    const strengthNames = {};
+    strengths.forEach((b) => { strengthNames[b.name] = true; });
+    const weaknesses = answered ? pickWeaknesses(log, strengthNames) : [];
+    const perfect = answered > 0 && wrong === 0;
+    return { log, answered, right, wrong, rate, strengths, weaknesses, perfect, date: localDateKey() };
+  }
+
+  pruneDailyLogs();
+  save();
 
   // ---------- 图形 SVG 渲染 ----------
   const SVG = (inner, w = 360, h = 150) => '<svg class="fig" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">' + inner + '</svg>';
@@ -1048,6 +1243,133 @@
     };
   }
 
+  // ---------- 今日学习反馈弹窗 ----------
+  function closeFeedbackModal() {
+    const overlay = document.getElementById("feedbackModal");
+    if (!overlay) return;
+    overlay.classList.remove("show");
+    setTimeout(() => { if (overlay.parentNode) overlay.remove(); }, 180);
+  }
+  function feedbackListHtml(items, kind) {
+    if (!items.length) return "";
+    return '<ul class="fb-list">' + items.map((b) => {
+      const line = kind === "weak" ? weakLine(b) : praiseLine(b);
+      return '<li>' + esc(line) + '</li>';
+    }).join("") + '</ul>';
+  }
+  function showFeedbackModal(opts) {
+    opts = opts || {};
+    closeFeedbackModal();
+    const old = document.getElementById("feedbackModal");
+    if (old) old.remove();
+
+    const fb = buildFeedbackModel();
+    const mistakeCount = Object.keys(S.mistakes).length;
+    let body = "";
+    let actions = "";
+
+    if (!fb.answered) {
+      body =
+        '<div class="fb-empty">' +
+          mascotSvg("encourage", 72) +
+          '<p>今天还没有答题记录。先挑一站闯关，认真做完一轮，就能看到专属的学习反馈啦！小萌龙等你来冒险～</p>' +
+        '</div>';
+      const first = C[0];
+      actions =
+        (first ? '<button class="primary" id="fbGoStart">去第 1 站开始练习</button>' : '') +
+        '<button class="ghost" id="fbClose">先看看再说</button>';
+    } else {
+      body =
+        '<section class="fb-block">' +
+          '<h3>今日概况</h3>' +
+          '<div class="fb-overview">' +
+            '<div><b>' + fb.answered + '</b><span>今天做了</span></div>' +
+            '<div><b>' + fb.rate + '%</b><span>总正确率</span></div>' +
+            '<div><b>' + fb.right + '</b><span>答对</span></div>' +
+            '<div><b>' + fb.wrong + '</b><span>答错</span></div>' +
+          '</div>' +
+          '<p class="fb-date">统计日期 ' + esc(fb.date) + ' · 记录保留最近 7 天</p>' +
+        '</section>' +
+        '<section class="fb-block fb-good">' +
+          '<h3>🌟 优势在哪</h3>' +
+          (fb.strengths.length
+            ? feedbackListHtml(fb.strengths, "good")
+            : '<p>今天还在热身，再多做几题，优势就会显现出来！</p>') +
+        '</section>' +
+        '<section class="fb-block fb-weak">' +
+          '<h3>🔍 弱项在哪</h3>' +
+          (fb.perfect
+            ? '<p>今天零失误，全部答对！可以挑战新关卡，或去极速大挑战做一次综合测验。</p>'
+            : (fb.weaknesses.length
+              ? feedbackListHtml(fb.weaknesses, "weak")
+              : '<p>今天没有明显弱项，继续保持细心审题就很好。</p>')) +
+        '</section>' +
+        '<section class="fb-block fb-boost">' +
+          '<h3>💪 应该怎么加强</h3>' +
+          (fb.perfect
+            ? '<p>保持现在的节奏：每天闯 1～2 站，做完后把学一学要点再读一遍。想加难度可以去「总复习」或「极速大挑战」。</p>'
+            : '<ul class="fb-list">' + uniqueTips(fb.weaknesses).map((t) => '<li>' + esc(t) + '</li>').join("") + '</ul>') +
+        '</section>';
+
+      const weakUnit = fb.weaknesses.find((b) => b.chId || (b.id && chByIdSafe(b.id)));
+      const weakChId = weakUnit ? (weakUnit.chId || weakUnit.id) : null;
+      const nextCh = nextChallengeChapter();
+      if (fb.perfect) {
+        actions =
+          (nextCh ? '<button class="primary" id="fbGoNext" data-ch="' + nextCh.id + '">去挑战：' + esc(nextCh.title) + '</button>' : '') +
+          '<button class="accent" id="fbGoArcade">去极速大挑战</button>' +
+          '<button class="ghost" id="fbClose">继续练习</button>';
+      } else {
+        actions =
+          (weakChId && chByIdSafe(weakChId)
+            ? '<button class="primary" id="fbGoWeak" data-ch="' + esc(weakChId) + '">去薄弱单元巩固</button>'
+            : '') +
+          (mistakeCount > 0 ? '<button class="accent" id="fbGoMistakes">去错题本巩固</button>' : '') +
+          '<button class="ghost" id="fbClose">继续练习</button>';
+      }
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "feedbackModal";
+    overlay.className = "fb-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "fbTitle");
+    overlay.innerHTML =
+      '<div class="fb-modal">' +
+        '<div class="fb-head">' +
+          '<div class="fb-title" id="fbTitle">📊 今日学习反馈</div>' +
+          '<button class="icon-btn" id="fbCloseX" aria-label="关闭今日学习反馈">✕</button>' +
+        '</div>' +
+        '<div class="fb-body">' + body + '</div>' +
+        '<div class="fb-actions">' + actions + '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add("show"));
+
+    const close = () => { SFX.click(); closeFeedbackModal(); };
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+    const x = document.getElementById("fbCloseX");
+    if (x) x.onclick = close;
+    const c = document.getElementById("fbClose");
+    if (c) c.onclick = close;
+    const start = document.getElementById("fbGoStart");
+    if (start) start.onclick = () => { SFX.click(); closeFeedbackModal(); if (C[0]) lesson(C[0].id); };
+    const weakBtn = document.getElementById("fbGoWeak");
+    if (weakBtn) weakBtn.onclick = () => { SFX.click(); closeFeedbackModal(); lesson(weakBtn.dataset.ch); };
+    const nextBtn = document.getElementById("fbGoNext");
+    if (nextBtn) nextBtn.onclick = () => { SFX.click(); closeFeedbackModal(); lesson(nextBtn.dataset.ch); };
+    const misBtn = document.getElementById("fbGoMistakes");
+    if (misBtn) misBtn.onclick = () => { SFX.click(); closeFeedbackModal(); mistakesView("all"); };
+    const arcBtn = document.getElementById("fbGoArcade");
+    if (arcBtn) arcBtn.onclick = () => { SFX.click(); closeFeedbackModal(); startArcade(); };
+
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.getElementById("feedbackModal")) closeFeedbackModal();
+  });
+
   // ---------- 首页菜单 ----------
   function menu() {
     stopArcadeTimer();
@@ -1055,6 +1377,7 @@
     const totalQ = ALL_QS.length;
     const masteredQ = Object.keys(S.mastered).length;
     const mistakeCount = Object.keys(S.mistakes).length;
+    const todayCount = todayAnsweredCount();
     const greet = mistakeCount > 0
       ? "嗨！我是小萌龙数数～ 有 " + mistakeCount + " 只错题怪躲在错题本里，快去消灭它们，或者挑一关继续冒险吧！"
       : "嗨！我是小萌龙数数～ 全书共 " + totalQ + " 道真题总题库，每次重做章节都会随机换新题哦！";
@@ -1084,6 +1407,16 @@
               '<span>最高连击 ' + S.bestCombo + '</span></div>' +
           '</div>' +
         '</section>' +
+        '<button class="feedback-banner" id="goFeedback">' +
+          '<span class="mode-ico">📊</span>' +
+          '<div class="feedback-banner-text">' +
+            '<div class="mode-name">今日学习反馈</div>' +
+            '<div class="mode-sub">' + (todayCount > 0
+              ? '今日已做 ' + todayCount + ' 题 · 查看优势、弱项和加强建议'
+              : '今日还没做题 · 点这里看看鼓励，开始今天的闯关') + '</div>' +
+          '</div>' +
+          '<span class="feedback-count">' + todayCount + ' 题</span>' +
+        '</button>' +
         '<section class="quick-modes">' +
           '<button class="mode-card mistakes" id="goMistakes">' +
             '<span class="mode-ico">👾</span>' +
@@ -1105,6 +1438,7 @@
       '</main>';
 
     app.querySelectorAll("[data-ch]").forEach((b) => b.onclick = () => { SFX.click(); lesson(b.dataset.ch); });
+    document.getElementById("goFeedback").onclick = () => { SFX.click(); showFeedbackModal(); };
     document.getElementById("goMistakes").onclick = () => { SFX.click(); mistakesView("all"); };
     document.getElementById("goArcade").onclick = () => { SFX.click(); startArcade(); };
     document.getElementById("goShop").onclick = () => { SFX.click(); shopView(); };
@@ -1462,6 +1796,7 @@
     const tm = document.getElementById("toMistakes");
     if (tm) tm.onclick = () => { SFX.click(); mistakesView("all"); };
     window.scrollTo(0, 0);
+    showFeedbackModal({ auto: true });
   }
 
   // ---------- 错题本 · 消灭错题怪 ----------
@@ -1686,6 +2021,7 @@
       '</main>';
     bindCommon();
     document.getElementById("retryArc").onclick = () => { SFX.click(); startArcade(); };
+    showFeedbackModal({ auto: true });
   }
 
   // ---------- 🏆 勋章与萌宠装扮屋 ----------
@@ -1750,6 +2086,10 @@
 
   // 供 Android 返回键调用的统一钩子：在首页返回 "menu"（退出），其他任意页面返回首页并返回 "went"
   window.__mathBack = () => {
+    if (document.getElementById("feedbackModal")) {
+      closeFeedbackModal();
+      return "went";
+    }
     if (document.querySelector("main.menu")) return "menu";
     stopArcadeTimer();
     menu();
