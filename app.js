@@ -1382,10 +1382,14 @@
       ? "嗨！我是小萌龙数数～ 有 " + mistakeCount + " 只错题怪躲在错题本里，快去消灭它们，或者挑一关继续冒险吧！"
       : "嗨！我是小萌龙数数～ 全书共 " + totalQ + " 道真题总题库，每次重做章节都会随机换新题哦！";
 
+    const CHAPTER_GAMES = {
+      fraction: { label: "🎮 玩一玩：分数披萨店", href: "./games/fraction/index.html" }
+    };
     const cards = C.map((ch, idx) => {
       const s = chapterStats(ch);
       const pct = Math.round((s.mastered / s.total) * 100);
-      return '<button class="card" data-ch="' + ch.id + '">' +
+      const game = CHAPTER_GAMES[ch.id];
+      const cardBtn = '<button class="card" data-ch="' + ch.id + '">' +
         '<div class="card-top"><span class="card-icon">' + ch.icon + '</span><span class="card-bank">题库 ' + s.total + ' 题</span></div>' +
         '<div class="card-no">第 ' + (idx + 1) + ' 站</div>' +
         '<div class="card-title">' + esc(ch.title) + '</div>' +
@@ -1393,6 +1397,10 @@
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="card-prog"><span>已掌握 ' + s.mastered + '/' + s.total + '</span><span class="stars">' + stars(s) + '</span></div>' +
         '</button>';
+      if (!game) return cardBtn;
+      return '<div class="card-slot">' + cardBtn +
+        '<a class="card-game-btn" href="' + game.href + '">' + game.label + '</a>' +
+        '</div>';
     }).join("");
 
     app.innerHTML = header() +
@@ -1464,6 +1472,7 @@
           '<button class="ghost" data-go="menu">← 章节菜单</button>' +
           '<span class="tag">第 ' + (chIndex(id) + 1) + ' 站 · ' + esc(ch.title) + '</span>' +
           '<span class="tag blue">题库共 ' + ch.questions.length + ' 题 · 每轮随机 ' + rSize + ' 题</span>' +
+          (id === "fraction" ? '<a class="chapter-game-btn" href="./games/fraction/index.html">🎮 玩一玩：分数披萨店</a>' : '') +
         '</div>' +
         '<h2>📖 学一学：' + esc(ch.lesson.title) + '</h2>' +
         '<div class="lesson-body">' +
@@ -1635,6 +1644,7 @@
           (isMistake
             ? '<button class="ghost" id="backMistakes">👾 返回错题本</button>'
             : '<button class="ghost" id="relearn">📖 学一学</button><button class="ghost" id="refreshRound">🎲 换一组题</button>') +
+          (ch.id === "fraction" ? '<a class="chapter-game-btn" href="./games/fraction/index.html">🎮 玩一玩：分数披萨店</a>' : '') +
         '</div>' +
         '<div class="row" style="margin-top:6px">' + topTag + (session.combo >= 2 ? '<span class="combo-badge">🔥 ' + session.combo + ' 连击</span>' : '') + '</div>' +
         '<div class="mini-companion">' +
