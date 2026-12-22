@@ -1,15 +1,22 @@
 // 数学乐园 · 边学边玩 —— 离线缓存（网络优先，失败时回退缓存；更新后不会卡在旧版本）
-const CACHE_NAME = "math-learn-20261222-1";
+const CACHE_NAME = "math-learn-20261222-2";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261222-1",
-  "./chapters.js?v=20261222-1",
-  "./app.js?v=20261222-1",
+  "./style.css?v=20261222-2",
+  "./chapters.js?v=20261222-2",
+  "./app.js?v=20261222-2",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
-  "./apple-touch-icon.png"
+  "./apple-touch-icon.png",
+  "./games/fraction/index.html",
+  "./games/fraction/style.css",
+  "./games/fraction/ga-kernel.js",
+  "./games/fraction/rules.js",
+  "./games/fraction/sfx.js",
+  "./games/fraction/scene.js",
+  "./games/fraction/shell.js"
 ];
 
 function isAppShell(request) {

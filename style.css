@@ -396,3 +396,46 @@ button.nav-prev, button.nav-next { background: #e3f2fd; border-color: #90caf9; c
   .review-banner { font-size: 13px; }
   .shop-grid, .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 互动游乐场小游戏入口按钮 */
+.card-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card-slot .card {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.card-game-btn,
+.chapter-game-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-decoration: none;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #ff7043 0%, #e64a19 100%);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #bf360c, 0 5px 12px rgba(230, 74, 25, 0.24);
+  transition: transform 0.12s, filter 0.12s;
+}
+.card-game-btn {
+  padding: 9px 10px;
+  font-size: 13.5px;
+}
+.chapter-game-btn {
+  padding: 6px 13px;
+  font-size: 13.5px;
+  border-radius: 999px;
+}
+.card-game-btn:hover,
+.chapter-game-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.card-game-btn:active,
+.chapter-game-btn:active {
+  transform: translateY(1px);
+}
