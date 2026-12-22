@@ -173,8 +173,6 @@
     } else if (mood === "encourage") {
       mouth = '<path d="M43 58 Q48 54 53 58" fill="none" stroke="#263238" stroke-width="2.4" stroke-linecap="round"/>';
       extra = '<path d="M74 36 Q78 44 74 47 Q70 44 74 36 Z" fill="#4fc3f7"/>';
-    } else if (mood === "hint") {
-      extra = '<text x="74" y="26" font-size="16">💡</text>';
     }
 
     let hat = "";
@@ -1504,7 +1502,6 @@
       combo: 0,
       earnedCoins: 0,
       earnedXp: 0,
-      hintOpen: false,
       reviewIdx: null // 「看上一题」回看中的题号；null 表示正在看当前题
     };
     renderPractice();
@@ -1578,7 +1575,7 @@
     let mood = moodOverride || "idle";
     let msg = msgOverride || (isMistake
       ? "一只错题怪挡路啦！答对就能彻底消灭它，加油！"
-      : "认真审题哦，拿不准可以点“💡 小锦囊”找我帮忙！");
+      : "认真审题哦，想好了再提交答案！");
     if (!moodOverride && reviewing) {
       mood = "idle";
       msg = "👀 正在回看第 " + (viewIdx + 1) + " 题（只看不改，不会重复计分）。看完点“回到当前题”继续闯关吧！";
@@ -1650,7 +1647,6 @@
         '<div class="mini-companion">' +
           mascotSvg(mood, 54) +
           '<div class="speech" id="mascotMsg">' + rich(msg) + '</div>' +
-          (!rec ? '<button class="hint-btn" id="hintBtn">💡 小锦囊</button>' : '') +
         '</div>' +
         (isMistake ? '<div class="monster-banner">' + monsterSvg(42) + '<div><b>错题怪出没！</b>（历史错 ' + (rec && rec.wrongCount != null ? rec.wrongCount : (S.mistakes[q.id] ? S.mistakes[q.id].wrongCount : 1)) + ' 次）答对即可一键消灭！</div></div>' : '') +
         '<div class="track"><div class="track-fill" style="width:' + pct + '%"></div><span class="track-runner" style="left:' + Math.max(4, Math.min(96, pct)) + '%">🦖</span></div>' +
@@ -1675,11 +1671,6 @@
     if (refBtn) refBtn.onclick = () => { SFX.click(); startChapterRound(ch.id); };
     const bmBtn = document.getElementById("backMistakes");
     if (bmBtn) bmBtn.onclick = () => { SFX.click(); mistakesView("all"); };
-    const hintBtn = document.getElementById("hintBtn");
-    if (hintBtn) hintBtn.onclick = () => {
-      SFX.click();
-      document.getElementById("mascotMsg").innerHTML = "💡 小锦囊：" + rich(q.hint);
-    };
 
     app.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
       SFX.click();
