@@ -12,6 +12,11 @@
       ALL_QS.push({ q, ch });
     });
   });
+  const TF_LIST = (window.EXAM_BANK && window.EXAM_BANK.TF_QUESTIONS) || [];
+  TF_LIST.forEach((q) => {
+    const ch = C.find((c) => c.id === q.unit) || { id: q.unit, title: q.unit, icon: "📝", questions: [] };
+    QMAP[q.id] = { q, ch };
+  });
 
   // ---------- 持久化状态 ----------
   const defaultState = () => ({
@@ -29,7 +34,11 @@
     lessonSeen: {},
     lastRoundIds: {},
     mistakes: {}, // { [qid]: { id, chId, wrongCount, lastWrong, lastAt } }
-    dailyLogs: {} // { "YYYY-MM-DD": { answered, right, wrong, units, types, topics, items } }
+    dailyLogs: {}, // { "YYYY-MM-DD": { answered, right, wrong, units, types, topics, items } }
+    examBest: {},
+    examHistory: [],
+    examDraft: null,
+    examRecent: { full: { last: [], older: [] }, quiz: { last: [], older: [] } }
   });
 
   function loadState() {
@@ -37,6 +46,18 @@
       const raw = JSON.parse(localStorage.getItem(KEY) || "null");
       const st = raw ? Object.assign(defaultState(), raw) : defaultState();
       if (!st.dailyLogs || typeof st.dailyLogs !== "object") st.dailyLogs = {};
+      if (!st.examBest || typeof st.examBest !== "object") st.examBest = {};
+      if (!Array.isArray(st.examHistory)) st.examHistory = [];
+      if (!st.examRecent || typeof st.examRecent !== "object") {
+        st.examRecent = { full: { last: [], older: [] }, quiz: { last: [], older: [] } };
+      }
+      ["full", "quiz"].forEach((mode) => {
+        if (!st.examRecent[mode] || typeof st.examRecent[mode] !== "object") {
+          st.examRecent[mode] = { last: [], older: [] };
+        }
+        if (!Array.isArray(st.examRecent[mode].last)) st.examRecent[mode].last = [];
+        if (!Array.isArray(st.examRecent[mode].older)) st.examRecent[mode].older = [];
+      });
       return st;
     } catch {
       return defaultState();
@@ -264,12 +285,14 @@
 
   function formatAnswer(q) {
     if (q.type === "choice") return rich(q.options[q.answer]);
+    if (q.type === "tf") return q.answer ? "对" : "错";
     if (q.type === "fraction") return frac(q.answer[0], q.answer[1]);
     return esc(q.answer + (q.unit ? " " + q.unit : ""));
   }
 
   function checkAnswer(q, userVal) {
     if (q.type === "choice") return userVal === q.answer;
+    if (q.type === "tf") return userVal === q.answer;
     if (q.type === "number") return Math.abs(userVal - q.answer) < 1e-6;
     if (q.type === "fraction") {
       const [n, d] = userVal;
@@ -303,7 +326,7 @@
   }
 
   // ---------- 今日答题记录（按本地日期，保留最近 7 天） ----------
-  const TYPE_NAMES = { choice: "选择题", number: "填空计算题", fraction: "分数题" };
+  const TYPE_NAMES = { choice: "选择题", number: "填空计算题", fraction: "分数题", tf: "判断题" };
   const UNIT_TIPS = {
     observe: "观察物体时先分清从前、后、左、右、上面看到的形状；纸盒展开图要数清 6 个面，相对的面展开后不相邻。",
     mixed: "混合运算记住：有小括号先算括号里面；没有括号时先乘除、后加减。列竖式时个位对齐，注意进位和退位。",
@@ -1218,6 +1241,9 @@
   function stopArcadeTimer() {
     if (arcadeTimer) { clearInterval(arcadeTimer); arcadeTimer = null; }
   }
+  function stopExamTimer() {
+    if (window.ExamUI && window.ExamUI.stopExamTimer) window.ExamUI.stopExamTimer();
+  }
 
   function header() {
     const lv = getLevel(S.xp);
@@ -1231,7 +1257,7 @@
   }
 
   function bindCommon() {
-    app.querySelectorAll('[data-go="menu"]').forEach((b) => b.onclick = () => { SFX.click(); stopArcadeTimer(); menu(); });
+    app.querySelectorAll('[data-go="menu"]').forEach((b) => b.onclick = () => { SFX.click(); stopArcadeTimer(); stopExamTimer(); menu(); });
     const mb = document.getElementById("muteBtn");
     if (mb) mb.onclick = () => {
       S.muted = !S.muted;
@@ -1371,6 +1397,7 @@
   // ---------- 首页菜单 ----------
   function menu() {
     stopArcadeTimer();
+    stopExamTimer();
     const lv = getLevel(S.xp);
     const totalQ = ALL_QS.length;
     const masteredQ = Object.keys(S.mastered).length;
@@ -1438,6 +1465,7 @@
             '<div><div class="mode-name">勋章与装扮</div><div class="mode-sub">给小萌龙换新装备！</div></div>' +
           '</button>' +
         '</section>' +
+        (window.ExamUI ? window.ExamUI.homeCardsHtml() : '') +
         '<div class="sec-head"><h2>🗺️ 章节冒险（每次重做随机刷新题目）</h2><span>共 ' + C.length + ' 站 · ' + totalQ + ' 题总题库</span></div>' +
         '<div class="grid">' + cards + '</div>' +
         '<div class="menu-foot"><button class="ghost" id="reset">重置全部进度</button></div>' +
@@ -1448,6 +1476,7 @@
     document.getElementById("goMistakes").onclick = () => { SFX.click(); mistakesView("all"); };
     document.getElementById("goArcade").onclick = () => { SFX.click(); startArcade(); };
     document.getElementById("goShop").onclick = () => { SFX.click(); shopView(); };
+    if (window.ExamUI) window.ExamUI.bindHome();
     document.getElementById("reset").onclick = () => {
       if (confirm("确定要清空所有学习记录、星星和错题本吗？")) {
         S = defaultState(); save(); menu();
@@ -1593,7 +1622,12 @@
     }).join("");
 
     let inputHtml = "";
-    if (q.type === "choice") {
+    if (q.type === "tf") {
+      inputHtml = '<div class="tf-row">' +
+        '<button class="tf-btn yes' + (rec && rec.userVal === true ? (rec.correct ? " right" : " wrong") : (rec && q.answer === true ? " right" : "")) + '" data-tf="1"' + (rec ? " disabled" : "") + '>✓ 对</button>' +
+        '<button class="tf-btn no' + (rec && rec.userVal === false ? (rec.correct ? " right" : " wrong") : (rec && q.answer === false ? " right" : "")) + '" data-tf="0"' + (rec ? " disabled" : "") + '>✗ 错</button>' +
+        '</div>';
+    } else if (q.type === "choice") {
       inputHtml = '<div class="options">' + q.options.map((opt, idx) => {
         let cls = "opt";
         if (rec) {
@@ -1724,7 +1758,12 @@
     }
 
     if (!rec) {
-      if (q.type === "choice") {
+      if (q.type === "tf") {
+        app.querySelectorAll("[data-tf]").forEach((b) => b.onclick = () => {
+          const val = b.dataset.tf === "1";
+          handleAnswer(val, val ? "对" : "错");
+        });
+      } else if (q.type === "choice") {
         app.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => {
           const i = +b.dataset.opt;
           handleAnswer(i, q.options[i]);
@@ -1803,6 +1842,7 @@
   // ---------- 错题本 · 消灭错题怪 ----------
   function mistakesView(filterCh = "all") {
     stopArcadeTimer();
+    stopExamTimer();
     const listAll = Object.values(S.mistakes)
       .filter((m) => QMAP[m.id])
       .sort((a, b) => (b.wrongCount - a.wrongCount) || (b.lastAt - a.lastAt));
@@ -1878,6 +1918,7 @@
 
   function startArcade() {
     stopArcadeTimer();
+    stopExamTimer();
     arcade = {
       pool: shuffle(ALL_QS),
       ptr: 0,
@@ -2028,6 +2069,7 @@
   // ---------- 🏆 勋章与萌宠装扮屋 ----------
   function shopView() {
     stopArcadeTimer();
+    stopExamTimer();
     const items = ACCESSORIES.map((it) => {
       const owned = S.owned.includes(it.id);
       const eq = S.equipped === it.id;
@@ -2093,8 +2135,29 @@
     }
     if (document.querySelector("main.menu")) return "menu";
     stopArcadeTimer();
+    stopExamTimer();
     menu();
     return "went";
+  };
+
+  window.MathLearnApp = {
+    appEl: () => app,
+    getState: () => S,
+    save,
+    header,
+    bindCommon,
+    menu,
+    figure,
+    rich,
+    esc,
+    prepareQuestion,
+    checkAnswer,
+    formatAnswer,
+    recordOutcome,
+    stopArcadeTimer,
+    stopExamTimer,
+    SFX,
+    burstConfetti
   };
 
   menu();
