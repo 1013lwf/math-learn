@@ -517,7 +517,65 @@ button.nav-prev, button.nav-next { background: #e3f2fd; border-color: #90caf9; c
 .exam-review-card { border: 2px solid #cfd8dc; border-radius: 14px; padding: 10px 12px; background: #fff; }
 .exam-review-card.ok { border-color: #81c784; background: #f1f8e9; }
 .exam-review-card.bad { border-color: #ef9a9a; background: #fff8f6; }
-.exam-review-q { font-size: 16px; line-height: 1.55; margin: 8px 0; }
+.exam-review-q { font-size: 16px; line-height: 1.55; margin: 8px 0; overflow-wrap: anywhere; }
+.exam-review-opts { font-size: 14px; color: #455a64; margin: 0 0 8px; line-height: 1.55; }
+.exam-unanswered {
+  color: #c62828;
+  background: #ffebee;
+  border-radius: 8px;
+  padding: 1px 8px;
+}
+.exam-history-entry {
+  width: 100%;
+  margin-top: 10px;
+  border: 2px solid #90caf9;
+  background: linear-gradient(135deg, #e3f2fd, #fff);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0d47a1;
+  cursor: pointer;
+  text-align: center;
+}
+.exam-history-entry:active { transform: scale(.98); }
+.exam-archive-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.exam-archive-when { margin: 6px 0 0; color: #546e7a; font-size: 14px; }
+.exam-history-summary {
+  background: #e3f2fd;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: #0d47a1;
+  text-align: center;
+}
+.exam-history-list { display: flex; flex-direction: column; gap: 10px; }
+.exam-history-card {
+  border: 2px solid #bbdefb;
+  background: #f8fbff;
+  border-radius: 16px;
+  padding: 12px;
+  text-align: left;
+}
+.exam-history-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.exam-history-when { font-weight: 800; color: #0d47a1; }
+.exam-history-del {
+  border: none;
+  background: transparent;
+  color: #90a4ae;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.exam-history-del:hover { color: #c62828; }
+.exam-history-meta, .exam-history-wrong { font-size: 14px; color: #455a64; margin-top: 4px; }
+.exam-history-score { font-size: 16px; font-weight: 800; margin-top: 6px; color: #1b5e20; }
+.exam-history-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.exam-history-actions .primary, .exam-history-actions .accent { font-size: 14px; padding: 8px 14px; }
+.exam-review-card, .exam-history-card, .exam-report, .exam-archive { overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
   .exam-banner-grid { grid-template-columns: 1fr; }
@@ -526,4 +584,6 @@ button.nav-prev, button.nav-next { background: #e3f2fd; border-color: #90caf9; c
   .exam-timer { font-size: 20px; }
   .tf-btn { min-width: 120px; font-size: 20px; padding: 12px 14px; }
   .exam-sheet-btn { width: 32px; height: 32px; }
+  .panel { padding: 16px 14px 22px; }
+  .exam-history-actions .primary, .exam-history-actions .accent { flex: 1 1 140px; }
 }
