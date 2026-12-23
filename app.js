@@ -48,6 +48,10 @@
       if (!st.dailyLogs || typeof st.dailyLogs !== "object") st.dailyLogs = {};
       if (!st.examBest || typeof st.examBest !== "object") st.examBest = {};
       if (!Array.isArray(st.examHistory)) st.examHistory = [];
+      st.examHistory = st.examHistory.filter((rec) => rec && typeof rec === "object").slice(0, 50);
+      st.examHistory.forEach((rec, idx) => {
+        if (!rec.id) rec.id = "legacy_" + (rec.at || 0) + "_" + idx;
+      });
       if (!st.examRecent || typeof st.examRecent !== "object") {
         st.examRecent = { full: { last: [], older: [] }, quiz: { last: [], older: [] } };
       }
@@ -64,7 +68,28 @@
     }
   }
   let S = loadState();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+  function persistState() {
+    localStorage.setItem(KEY, JSON.stringify(S));
+  }
+  const save = () => {
+    try {
+      persistState();
+      return true;
+    } catch (err) {
+      const hist = Array.isArray(S.examHistory) ? S.examHistory : [];
+      while (hist.length > 1) {
+        hist.pop();
+        try { persistState(); return true; } catch (e) {}
+      }
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (hist[i] && hist[i].details) {
+          delete hist[i].details;
+          try { persistState(); return true; } catch (e) {}
+        }
+      }
+      return false;
+    }
+  };
 
   // ---------- 等级、装扮、勋章配置 ----------
   const LEVELS = [

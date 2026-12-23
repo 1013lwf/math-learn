@@ -3,9 +3,13 @@
   const BANK = window.EXAM_BANK;
   if (!BANK) return;
 
+  const HISTORY_LIMIT = 50;
   let exam = null;
   let examTimer = null;
   let reportFilter = "all";
+  let archiveFilter = "all";
+  let archiveReviewId = null;
+  let archiveReviewFilter = "all";
 
   function app() { return window.MathLearnApp; }
 
@@ -17,6 +21,110 @@
   function formatUsed(ms) {
     const sec = Math.max(0, Math.round(ms / 1000));
     return Math.floor(sec / 60) + " 分 " + pad2(sec % 60) + " 秒";
+  }
+  function formatLocalDateTime(ts) {
+    const d = new Date(ts);
+    if (!ts || isNaN(d.getTime())) return "时间未知";
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+      " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function makeExamId() {
+    return "ex_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+  }
+  function gradeBadge(pct) {
+    if (pct >= 90) return { stars: "★★★", label: "优秀" };
+    if (pct >= 80) return { stars: "★★☆", label: "良好" };
+    if (pct >= 60) return { stars: "★☆☆", label: "及格" };
+    return { stars: "☆☆☆", label: "继续加油" };
+  }
+  function hasDetails(rec) {
+    return !!(rec && Array.isArray(rec.details) && rec.details.length);
+  }
+  function historyRecords() {
+    const A = app();
+    const S = A.getState();
+    if (!Array.isArray(S.examHistory)) S.examHistory = [];
+    return S.examHistory.map((rec, idx) => normalizeHistoryRecord(rec, idx)).filter(Boolean);
+  }
+  function normalizeHistoryRecord(rec, idx) {
+    if (!rec || typeof rec !== "object") return null;
+    if (!rec.id) rec.id = "legacy_" + (rec.at || 0) + "_" + (idx || 0);
+    if ((!rec.badge || !rec.badge.label) && typeof rec.pct === "number") rec.badge = gradeBadge(rec.pct);
+    if (hasDetails(rec)) {
+      if (typeof rec.totalCount !== "number") rec.totalCount = rec.details.length;
+      if (typeof rec.wrongCount !== "number") rec.wrongCount = rec.details.filter((d) => !d.ok).length;
+      if (typeof rec.unansweredCount !== "number") {
+        rec.unansweredCount = rec.details.filter((d) => d.empty || d.userText === "未作答").length;
+      }
+    }
+    return rec;
+  }
+  function findHistoryRecord(id) {
+    return historyRecords().find((rec) => rec.id === id) || null;
+  }
+  function persistHistoryRecord(record) {
+    const A = app();
+    const S = A.getState();
+    if (!Array.isArray(S.examHistory)) S.examHistory = [];
+    S.examHistory.unshift(record);
+    if (S.examHistory.length > HISTORY_LIMIT) S.examHistory = S.examHistory.slice(0, HISTORY_LIMIT);
+    A.save();
+  }
+  function plainCorrect(q) {
+    if (!q) return "";
+    if (q.type === "tf") return q.answer ? "对" : "错";
+    if (q.type === "choice") return String((q.options && q.options[q.answer]) || "");
+    if (q.type === "fraction" && Array.isArray(q.answer)) return q.answer[0] + "/" + q.answer[1];
+    return String(q.answer) + (q.unit ? " " + q.unit : "");
+  }
+  function snapshotDetail(item, i, parsed, ok, earned, uid) {
+    const q = item.q || {};
+    const snap = {
+      i: i,
+      sectionId: item.sectionId,
+      sectionName: item.sectionName,
+      points: item.points,
+      earned: earned,
+      ok: !!ok,
+      empty: !!parsed.empty,
+      userText: parsed.text,
+      correctText: plainCorrect(q),
+      qText: q.q || "",
+      qType: q.type || "",
+      unit: uid,
+      unitName: BANK.UNIT_TITLE[uid] || (item.ch && item.ch.title) || uid,
+      explain: q.explain || "",
+      qId: q.id || "",
+      chId: (item.ch && item.ch.id) || uid
+    };
+    if (q.type === "choice" && Array.isArray(q.options)) snap.options = q.options.slice();
+    if (q.fig) snap.fig = q.fig;
+    if (q.unit) snap.qUnit = q.unit;
+    return snap;
+  }
+  function detailPrompt(d) {
+    if (d.qText) return d.qText;
+    if (d.q && d.q.q) return d.q.q;
+    return "";
+  }
+  function detailType(d) {
+    return d.qType || (d.q && d.q.type) || "";
+  }
+  function detailFig(d) {
+    return d.fig || (d.q && d.q.fig) || "";
+  }
+  function detailExplain(d) {
+    if (d.explain) return d.explain;
+    if (d.q && d.q.explain) return d.q.explain;
+    return "";
+  }
+  function detailCorrect(d) {
+    if (d.correctText) return d.correctText;
+    if (d.q) return plainCorrect(d.q);
+    return "";
+  }
+  function isUnansweredDetail(d) {
+    return !!(d && (d.empty || d.userText === "未作答"));
   }
 
   function stopExamTimer() {
@@ -356,13 +464,6 @@
     return { empty: false, val: v, text: String(raw.v) };
   }
 
-  function gradeBadge(pct) {
-    if (pct >= 90) return { stars: "★★★", label: "优秀" };
-    if (pct >= 80) return { stars: "★★☆", label: "良好" };
-    if (pct >= 60) return { stars: "★☆☆", label: "及格" };
-    return { stars: "☆☆☆", label: "继续加油" };
-  }
-
   function submitExam(auto) {
     const A = app();
     if (!exam || exam.submitted) return;
@@ -393,35 +494,33 @@
       else unitStat[uid].wrong++;
 
       A.recordOutcome(item.q, item.ch.id || uid, ok, parsed.text, false);
-      details.push({
-        i: i,
-        sectionId: item.sectionId,
-        sectionName: item.sectionName,
-        points: item.points,
-        earned: earned,
-        ok: ok,
-        userText: parsed.text,
-        q: item.q,
-        unit: uid,
-        unitName: BANK.UNIT_TITLE[uid] || (item.ch && item.ch.title) || uid
-      });
+      details.push(snapshotDetail(item, i, parsed, ok, earned, uid));
     });
 
     const max = exam.mode.totalScore;
     const pct = Math.round((score / max) * 100);
     const badge = gradeBadge(pct);
-    if (!S.examHistory) S.examHistory = [];
-    S.examHistory.unshift({
+    const wrongCount = details.filter((d) => !d.ok).length;
+    const unanswered = details.filter((d) => isUnansweredDetail(d)).length;
+    const record = {
+      id: makeExamId(),
       mode: exam.modeId,
       title: exam.mode.title,
+      at: Date.now(),
+      usedMs: usedMs,
       score: score,
       max: max,
       pct: pct,
-      usedMs: usedMs,
-      at: Date.now(),
-      auto: !!auto
-    });
-    S.examHistory = S.examHistory.slice(0, 30);
+      badge: badge,
+      auto: !!auto,
+      totalCount: details.length,
+      wrongCount: wrongCount,
+      unansweredCount: unanswered,
+      sectionStat: sectionStat,
+      unitStat: unitStat,
+      details: details
+    };
+    persistHistoryRecord(record);
     if (!S.examBest) S.examBest = {};
     const prev = S.examBest[exam.modeId] || { best: 0, attempts: 0, bestPct: 0 };
     S.examBest[exam.modeId] = {
@@ -438,94 +537,298 @@
     A.SFX.fanfare();
     if (pct >= 80) A.burstConfetti(36);
 
-    exam.report = {
-      score: score,
-      max: max,
-      pct: pct,
-      usedMs: usedMs,
-      badge: badge,
-      auto: !!auto,
-      details: details,
-      sectionStat: sectionStat,
-      unitStat: unitStat,
+    exam.report = Object.assign({}, record, {
       coinGain: coinGain,
       xpGain: xpGain
-    };
+    });
     reportFilter = "all";
     renderReport();
   }
 
-  function formatCorrect(q) {
-    const A = app();
-    if (q.type === "tf") return q.answer ? "对" : "错";
-    return A.formatAnswer(q);
-  }
-
-  function renderReport() {
-    const A = app();
-    const r = exam.report;
-    const weak = Object.keys(r.unitStat).map((k) => r.unitStat[k]).filter((u) => u.wrong > 0)
-      .sort((a, b) => b.wrong - a.wrong || a.right - b.right);
-    const strong = Object.keys(r.unitStat).map((k) => r.unitStat[k]).filter((u) => u.wrong === 0 && u.answered > 0);
-
-    const secRows = exam.mode.sections.map((sec) => {
-      const st = r.sectionStat[sec.id];
+  function sectionRowsHtml(A, r) {
+    const stat = r.sectionStat || {};
+    const mode = BANK.EXAM_MODES[r.mode];
+    const sections = mode && mode.sections ? mode.sections : Object.keys(stat).map((id) => ({ id: id, name: (stat[id] && stat[id].name) || id }));
+    return sections.map((sec) => {
+      const st = stat[sec.id] || { right: 0, total: 0, earned: 0, max: 0 };
       return "<tr><td>" + A.esc(sec.name) + "</td><td>" + st.right + " / " + st.total + "</td><td>" + st.earned + " / " + st.max + "</td></tr>";
     }).join("");
+  }
 
-    const review = r.details.filter((d) => reportFilter === "all" || !d.ok).map((d) => {
+  function reviewCardsHtml(A, details, filter) {
+    const list = (details || []).filter((d) => filter === "all" || !d.ok);
+    if (!list.length) return '<p class="exam-hint">这一栏没有题目。</p>';
+    return list.map((d) => {
+      const unanswered = isUnansweredDetail(d);
+      const userLabel = unanswered ? "未作答" : (d.userText || "");
       return '<div class="exam-review-card ' + (d.ok ? "ok" : "bad") + '">' +
         '<div class="row"><span class="tag">' + A.esc(d.sectionName) + " · 第 " + (d.i + 1) + " 题</span>" +
-        '<span class="tag blue">' + A.esc(d.unitName) + "</span>" +
+        '<span class="tag blue">' + A.esc(d.unitName || "") + "</span>" +
         '<span class="tag ' + (d.ok ? "" : "red") + '">' + (d.ok ? "正确 +" + d.earned + " 分" : "错误 0 分") + "</span></div>" +
-        '<div class="exam-review-q">' + (d.q.type === "tf" ? "判断：" : "") + A.rich(d.q.q) + "</div>" +
-        '<div class="figwrap">' + A.figure(d.q.fig) + "</div>" +
-        "<div>你的答案：<b>" + A.esc(d.userText) + "</b></div>" +
-        "<div>正确答案：<b>" + formatCorrect(d.q) + "</b></div>" +
-        "<div>解析：" + A.rich(d.q.explain) + "</div>" +
+        '<div class="exam-review-q">' + (detailType(d) === "tf" ? "判断：" : "") + A.rich(detailPrompt(d)) + "</div>" +
+        '<div class="figwrap">' + A.figure(detailFig(d)) + "</div>" +
+        (detailType(d) === "choice" && Array.isArray(d.options) && d.options.length
+          ? '<div class="exam-review-opts">' + d.options.map((opt, idx) => {
+              const letters = ["A", "B", "C", "D", "E"];
+              return "<div>" + letters[idx] + ". " + A.rich(opt) + "</div>";
+            }).join("") + "</div>"
+          : "") +
+        "<div>你的答案：<b class=\"" + (unanswered ? "exam-unanswered" : "") + "\">" + A.esc(userLabel) + "</b></div>" +
+        "<div>正确答案：<b>" + A.rich(detailCorrect(d)) + "</b></div>" +
+        "<div>解析：" + A.rich(detailExplain(d)) + "</div>" +
         "</div>";
-    }).join("") || '<p class="exam-hint">这一栏没有题目。</p>';
+    }).join("");
+  }
+
+  function unitSummaryHtml(A, r) {
+    const unitStat = r.unitStat || {};
+    const weak = Object.keys(unitStat).map((k) => unitStat[k]).filter((u) => u.wrong > 0)
+      .sort((a, b) => b.wrong - a.wrong || a.right - b.right);
+    const strong = Object.keys(unitStat).map((k) => unitStat[k]).filter((u) => u.wrong === 0 && u.answered > 0);
+    return '<div class="exam-units">' +
+      "<h3>单元掌握情况</h3>" +
+      (strong.length ? "<p>掌握较好：" + strong.map((u) => A.esc(u.name)).join("、") + "</p>" : "") +
+      (weak.length
+        ? "<p>需要加强：" + weak.map((u) => A.esc(u.name) + "（错 " + u.wrong + " 题）").join("、") +
+          (r._archived ? "。</p>" : "。错题已收入错题本。</p>")
+        : "<p>这次没有错题，继续保持！</p>") +
+    "</div>";
+  }
+
+  function renderScoreReport(r, opts) {
+    const A = app();
+    opts = opts || {};
+    const archived = !!opts.archived;
+    const filter = archived ? archiveReviewFilter : reportFilter;
+    const badge = r.badge || gradeBadge(r.pct || 0);
+    const title = r.title || (BANK.EXAM_MODES[r.mode] && BANK.EXAM_MODES[r.mode].title) || "试卷";
+    const details = hasDetails(r) ? r.details : [];
+    const review = details.length
+      ? reviewCardsHtml(A, details, filter)
+      : '<p class="exam-hint">这份旧记录只保存了成绩摘要，当时还没有保存逐题详情。</p>';
 
     A.appEl().innerHTML = A.header() +
       '<main class="panel exam-report">' +
-        '<div class="tag">' + A.esc(exam.mode.title) + " · 成绩报告单" + (r.auto ? " · 时间到自动交卷" : "") + "</div>" +
-        "<h2>" + r.badge.stars + " " + r.badge.label + "</h2>" +
+        (archived
+          ? '<div class="exam-archive-nav">' +
+              '<button class="ghost" id="archiveBackList">← 返回历史试卷</button>' +
+              '<button class="ghost" id="archiveBackHome">← 返回主页</button>' +
+            "</div>"
+          : "") +
+        '<div class="tag">' + A.esc(title) + (archived ? " · 历史试卷" : " · 成绩报告单") +
+          (r.auto ? " · 到点自动交卷" : "") + "</div>" +
+        (archived ? '<p class="exam-archive-when">考试时间 ' + A.esc(formatLocalDateTime(r.at)) + "</p>" : "") +
+        "<h2>" + badge.stars + " " + badge.label + "</h2>" +
         '<div class="exam-scoreline"><b>' + r.score + "</b> / " + r.max + " 分　百分制 <b>" + r.pct + "</b> 分</div>" +
-        "<p>用时 " + formatUsed(r.usedMs) + "　获得 +" + r.coinGain + " ⭐　经验 +" + r.xpGain + " XP</p>" +
-        '<table class="exam-table"><thead><tr><th>题型</th><th>答对</th><th>得分</th></tr></thead><tbody>' + secRows + "</tbody></table>" +
-        '<div class="exam-units">' +
-          "<h3>单元掌握情况</h3>" +
-          (strong.length ? "<p>掌握较好：" + strong.map((u) => A.esc(u.name)).join("、") + "</p>" : "") +
-          (weak.length
-            ? "<p>需要加强：" + weak.map((u) => A.esc(u.name) + "（错 " + u.wrong + " 题）").join("、") + "。错题已收入错题本。</p>"
-            : "<p>这次没有错题，继续保持！</p>") +
-        "</div>" +
-        '<div class="row exam-filter">' +
-          '<button class="chip' + (reportFilter === "all" ? " active" : "") + '" data-rf="all">全部题目</button>' +
-          '<button class="chip' + (reportFilter === "wrong" ? " active" : "") + '" data-rf="wrong">只看错题</button>' +
-        "</div>" +
+        "<p>用时 " + formatUsed(r.usedMs || 0) +
+          (!archived && r.coinGain != null ? "　获得 +" + r.coinGain + " ⭐　经验 +" + r.xpGain + " XP" : "") +
+          (typeof r.wrongCount === "number"
+            ? "　" + (r.wrongCount ? "错 " + r.wrongCount + " 题" : "全对 🎉") +
+              (r.unansweredCount ? "　未答 " + r.unansweredCount + " 题" : "")
+            : "") +
+        "</p>" +
+        (r.sectionStat
+          ? '<table class="exam-table"><thead><tr><th>题型</th><th>答对</th><th>得分</th></tr></thead><tbody>' + sectionRowsHtml(A, r) + "</tbody></table>"
+          : "") +
+        (r.unitStat ? unitSummaryHtml(A, Object.assign({}, r, { _archived: archived })) : "") +
+        (details.length
+          ? '<div class="row exam-filter">' +
+              '<button class="chip' + (filter === "all" ? " active" : "") + '" data-rf="all">全部题目</button>' +
+              '<button class="chip' + (filter === "wrong" ? " active" : "") + '" data-rf="wrong">只看错题</button>' +
+            "</div>"
+          : "") +
         '<div class="exam-review-list">' + review + "</div>" +
         '<div class="actions">' +
-          '<button class="ghost" id="examHome">返回主页</button>' +
-          '<button class="primary" id="examAgain">再来一套新卷</button>' +
+          (archived
+            ? '<button class="ghost" id="archiveBackListBottom">← 返回历史试卷</button>' +
+              '<button class="primary" id="archiveBackHomeBottom">← 返回主页</button>'
+            : '<button class="ghost" id="examHome">返回主页</button>' +
+              '<button class="ghost" id="examHistoryFromReport">📂 查看历史试卷</button>' +
+              '<button class="primary" id="examAgain">再来一套新卷</button>') +
         "</div>" +
       "</main>";
 
     A.bindCommon();
     A.appEl().querySelectorAll("[data-rf]").forEach((b) => b.onclick = () => {
       A.SFX.click();
-      reportFilter = b.dataset.rf;
-      renderReport();
+      if (archived) {
+        archiveReviewFilter = b.dataset.rf;
+        renderArchiveReview();
+      } else {
+        reportFilter = b.dataset.rf;
+        renderReport();
+      }
     });
-    document.getElementById("examHome").onclick = () => { A.SFX.click(); exam = null; A.menu(); };
-    document.getElementById("examAgain").onclick = () => { A.SFX.click(); startExam(exam.modeId); };
+    if (archived) {
+      const backList = () => { A.SFX.click(); archiveReviewId = null; renderArchive(); };
+      const backHome = () => { A.SFX.click(); exam = null; archiveReviewId = null; A.menu(); };
+      ["archiveBackList", "archiveBackListBottom"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.onclick = backList;
+      });
+      ["archiveBackHome", "archiveBackHomeBottom"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.onclick = backHome;
+      });
+    } else {
+      document.getElementById("examHome").onclick = () => { A.SFX.click(); exam = null; A.menu(); };
+      document.getElementById("examHistoryFromReport").onclick = () => { A.SFX.click(); openArchive("all"); };
+      document.getElementById("examAgain").onclick = () => { A.SFX.click(); startExam(exam.modeId); };
+    }
     window.scrollTo(0, 0);
+  }
+
+  function renderReport() {
+    if (!exam || !exam.report) return;
+    renderScoreReport(exam.report, { archived: false });
+  }
+
+  function filteredHistory() {
+    return historyRecords().filter((rec) => archiveFilter === "all" || rec.mode === archiveFilter);
+  }
+
+  function historySummary(list) {
+    if (!list.length) return { count: 0, avgPct: 0, bestPct: 0 };
+    let sum = 0, best = 0;
+    list.forEach((rec) => {
+      const pct = typeof rec.pct === "number" ? rec.pct : 0;
+      sum += pct;
+      if (pct > best) best = pct;
+    });
+    return { count: list.length, avgPct: Math.round(sum / list.length), bestPct: best };
+  }
+
+  function wrongLabel(rec) {
+    if (!hasDetails(rec) && typeof rec.wrongCount !== "number") return "错题详情未保存";
+    const wrong = typeof rec.wrongCount === "number" ? rec.wrongCount : 0;
+    const unanswered = typeof rec.unansweredCount === "number" ? rec.unansweredCount : 0;
+    if (!wrong && !unanswered) return "全对 🎉";
+    let text = wrong ? "错 " + wrong + " 题" : "全对 🎉";
+    if (unanswered) text += " · 未答 " + unanswered + " 题";
+    return text;
+  }
+
+  function scoreLabel(rec) {
+    const badge = rec.badge || (typeof rec.pct === "number" ? gradeBadge(rec.pct) : null);
+    let text = rec.score + " / " + rec.max + " 分 · " + rec.pct + "%";
+    if (badge) text += " · " + badge.label + " " + badge.stars;
+    return text;
+  }
+
+  function modeTitle(rec) {
+    if (rec.title) return rec.title;
+    if (rec.mode === "quiz") return "随堂小测";
+    if (rec.mode === "full") return "综合测试";
+    return "试卷";
+  }
+
+  function renderArchive() {
+    const A = app();
+    archiveReviewId = null;
+    const all = historyRecords();
+    const list = filteredHistory();
+    const sum = historySummary(list);
+    const cards = list.map((rec) => {
+      const detailed = hasDetails(rec);
+      const canWrong = detailed && rec.wrongCount > 0;
+      return '<article class="exam-history-card" data-exam-id="' + A.esc(rec.id) + '">' +
+        '<div class="exam-history-top">' +
+          '<div class="exam-history-when">' + A.esc(formatLocalDateTime(rec.at)) + "</div>" +
+          '<button class="exam-history-del" data-del="' + A.esc(rec.id) + '" aria-label="删除这份试卷">删除</button>' +
+        "</div>" +
+        '<div class="row">' +
+          '<span class="tag ' + (rec.mode === "quiz" ? "" : "blue") + '">' + A.esc(modeTitle(rec)) + "</span>" +
+          (rec.auto ? '<span class="tag red">到点自动交卷</span>' : "") +
+        "</div>" +
+        '<div class="exam-history-meta">用时 ' + A.esc(formatUsed(rec.usedMs || 0)) + "</div>" +
+        '<div class="exam-history-score">' + A.esc(scoreLabel(rec)) + "</div>" +
+        '<div class="exam-history-wrong">' + A.esc(wrongLabel(rec)) + "</div>" +
+        (detailed
+          ? ""
+          : '<p class="exam-hint">这份旧记录只保存了成绩摘要，当时还没有保存逐题详情。</p>') +
+        '<div class="exam-history-actions">' +
+          (canWrong ? '<button class="accent" data-review-wrong="' + A.esc(rec.id) + '">查看错题</button>' : "") +
+          (detailed ? '<button class="primary" data-review-all="' + A.esc(rec.id) + '">重温整卷</button>' : "") +
+        "</div>" +
+      "</article>";
+    }).join("") || '<p class="exam-hint">还没有历史试卷。完成一次综合测试或随堂小测后，就会出现在这里。</p>';
+
+    A.appEl().innerHTML = A.header() +
+      '<main class="panel exam-archive">' +
+        '<div class="exam-archive-nav">' +
+          '<button class="ghost" id="archiveHome">← 返回主页</button>' +
+        "</div>" +
+        "<h2>📂 历史试卷</h2>" +
+        '<p class="exam-hint">每次交卷都会留下日期、用时、得分和逐题解析，方便以后重温。</p>' +
+        '<div class="row exam-filter">' +
+          '<button class="chip' + (archiveFilter === "all" ? " active" : "") + '" data-af="all">全部</button>' +
+          '<button class="chip' + (archiveFilter === "full" ? " active" : "") + '" data-af="full">综合测试</button>' +
+          '<button class="chip' + (archiveFilter === "quiz" ? " active" : "") + '" data-af="quiz">随堂小测</button>' +
+        "</div>" +
+        (list.length
+          ? '<div class="exam-history-summary">已完成 <b>' + sum.count + "</b> 份　平均 <b>" + sum.avgPct +
+            "%</b>　最高 <b>" + sum.bestPct + "%</b></div>"
+          : "") +
+        '<div class="exam-history-list">' + cards + "</div>" +
+      "</main>";
+
+    A.bindCommon();
+    document.getElementById("archiveHome").onclick = () => { A.SFX.click(); A.menu(); };
+    A.appEl().querySelectorAll("[data-af]").forEach((b) => b.onclick = () => {
+      A.SFX.click();
+      archiveFilter = b.dataset.af;
+      renderArchive();
+    });
+    A.appEl().querySelectorAll("[data-review-all]").forEach((b) => b.onclick = () => {
+      A.SFX.click();
+      openArchiveReview(b.dataset.reviewAll, "all");
+    });
+    A.appEl().querySelectorAll("[data-review-wrong]").forEach((b) => b.onclick = () => {
+      A.SFX.click();
+      openArchiveReview(b.dataset.reviewWrong, "wrong");
+    });
+    A.appEl().querySelectorAll("[data-del]").forEach((b) => b.onclick = () => {
+      A.SFX.click();
+      deleteHistoryRecord(b.dataset.del);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function renderArchiveReview() {
+    const rec = findHistoryRecord(archiveReviewId);
+    if (!rec) {
+      renderArchive();
+      return;
+    }
+    renderScoreReport(rec, { archived: true });
+  }
+
+  function openArchive(filter) {
+    archiveFilter = filter || "all";
+    archiveReviewId = null;
+    renderArchive();
+  }
+
+  function openArchiveReview(id, filter) {
+    archiveReviewId = id;
+    archiveReviewFilter = filter === "wrong" ? "wrong" : "all";
+    renderArchiveReview();
+  }
+
+  function deleteHistoryRecord(id) {
+    const A = app();
+    if (!confirm("确定删除这份历史试卷吗？删除后无法恢复。")) return;
+    const S = A.getState();
+    S.examHistory = historyRecords().filter((rec) => rec.id !== id);
+    A.save();
+    renderArchive();
   }
 
   function homeCardsHtml() {
     const A = app();
     const S = A.getState();
     const best = S.examBest || {};
+    const historyCount = Array.isArray(S.examHistory) ? S.examHistory.length : 0;
     function sub(modeId, fallback) {
       const b = best[modeId];
       if (b && b.attempts) return "最高 " + b.best + " 分 · 已考 " + b.attempts + " 次";
@@ -545,6 +848,7 @@
           '<div class="exam-entry-stat">' + A.esc(sub("quiz", "还没有考过 · 点此开始")) + "</div>" +
         "</button>" +
       "</div>" +
+      '<button class="exam-history-entry" id="goExamHistory">📂 历史试卷（' + historyCount + " 份）</button>" +
     "</section>";
   }
 
@@ -552,8 +856,10 @@
     const A = app();
     const f = document.getElementById("goExamFull");
     const q = document.getElementById("goExamQuiz");
+    const h = document.getElementById("goExamHistory");
     if (f) f.onclick = () => { A.SFX.click(); confirmStart("full"); };
     if (q) q.onclick = () => { A.SFX.click(); confirmStart("quiz"); };
+    if (h) h.onclick = () => { A.SFX.click(); openArchive("all"); };
   }
 
   window.ExamUI = {
@@ -562,6 +868,7 @@
     stopExamTimer: stopExamTimer,
     homeCardsHtml: homeCardsHtml,
     bindHome: bindHome,
+    openArchive: openArchive,
     isExamActive: () => !!(exam && !exam.submitted),
     currentPaperIds: () => (exam && exam.paper ? exam.paper.questions.map((item) => item.q.id) : [])
   };
